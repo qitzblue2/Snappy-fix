@@ -1,0 +1,19 @@
+{
+	"schemaVersion": 1,
+	"id": "snappyfix-selftest",
+	"version": "1.0.0",
+	"name": "Snappy Fix Selftest",
+	"description": "Development-only: creates a world, injects artificial lag and checks that Snappy Fix blames the right mod. Never shipped.",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"com.snappyfix.selftest.SelfTest"
+		]
+	},
+	"depends": {
+		"snappyfix": "*"
+	},
+	"mixins": [
+		"snappyfix-selftest.mixins.json"
+	]
+}
