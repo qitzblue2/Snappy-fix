@@ -19,7 +19,7 @@ public abstract class FrameLimiterMixin {
 	@Inject(method = "limitDisplayFPS", at = @At("HEAD"), cancellable = true)
 	private static void snappyfix$waitStart(int framerateLimit, CallbackInfo ci) {
 		FrameHooks.limiterStart();
-		if (SnappyConfig.get().preciseFrameLimiter) {
+		if (SnappyConfig.get().preciseFrameLimiter && PreciseFrameLimiter.isHealthy()) {
 			PreciseFrameLimiter.waitForNextFrame(framerateLimit);
 			FrameHooks.limiterEnd();
 			ci.cancel();

@@ -7,6 +7,8 @@ import com.snappyfix.diag.FrameStats;
 import com.snappyfix.diag.GcMonitor;
 import com.snappyfix.diag.Hitch;
 import com.snappyfix.diag.HitchLog;
+import com.snappyfix.smooth.AdaptiveFrameCap;
+import com.snappyfix.smooth.PreciseFrameLimiter;
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
 import java.nio.file.Files;
@@ -55,10 +57,16 @@ public final class Report {
 			out.add(new Line(ChatFormatting.GRAY, "Adaptive frame cap: on, not limiting (your PC keeps up)"));
 		} else {
 			float hz = SnappyFixClient.adaptiveCap().monitorRefreshRate();
+			AdaptiveFrameCap adaptive = SnappyFixClient.adaptiveCap();
 			out.add(new Line(ChatFormatting.AQUA, "Adaptive frame cap: holding " + cap + " FPS" + (hz > 0 ? String.format(" (monitor %.0f Hz)", hz) : "")));
+			out.add(new Line(ChatFormatting.GRAY, String.format("    Your PC: about %.0f FPS on a typical frame, %.0f on the slowest 10%%. Turn off with /snappyfix adaptive off.",
+				adaptive.typicalFps(), adaptive.steadyFps())));
 		}
 		if (Compat.REPLACES_FRAME_LIMITER) {
-			out.add(new Line(ChatFormatting.GRAY, "Precise frame limiter: " + (SnappyConfig.get().preciseFrameLimiter ? "on" : "off")
+			String limiter = !SnappyConfig.get().preciseFrameLimiter ? "off"
+				: !PreciseFrameLimiter.isHealthy() ? "paused (it couldn't keep time on this system, so Minecraft's own limiter is used)"
+				: String.format("on (system oversleeps ~%.1f ms; spins for the rest)", PreciseFrameLimiter.learnedOversleepMs());
+			out.add(new Line(ChatFormatting.GRAY, "Precise frame limiter: " + limiter
 				+ (mc.getFramerateLimitTracker().getFramerateLimit() >= Options.UNLIMITED_FRAMERATE_CUTOFF
 					? " (idle: it works once there's an FPS cap - yours, or one the adaptive cap picks)" : "")));
 		}

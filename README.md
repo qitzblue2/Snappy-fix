@@ -34,10 +34,14 @@ This looks at your setup and tells you what to change:
 This applies the safe fixes automatically: Chunk Builder → Threaded, simulation distance → 8 (only if it's above 10), and it turns the adaptive frame cap on. It never changes anything you'd notice visually. Memory, Java flags and mods are only changed by you, so for those it tells you what to do.
 
 ### 4. Precise frame limiter (1.21.11)
-On 1.21.11, Minecraft's own FPS limiter waits in a way the operating system often oversleeps by a millisecond or more, and by a different amount each frame. That makes capped frame rates uneven. Snappy Fix replaces it with a precise one: it sleeps for most of the wait, learns how late your system tends to wake up, and spins for the last fraction of a millisecond. Mojang switched to the same approach in 26.x, so on 26.4 there's nothing to replace. It works whenever there's an FPS cap: your own, or one the adaptive cap picks. Turn it off with `/snappyfix limiter off`.
+On 1.21.11, Minecraft's own FPS limiter waits in a way the operating system often oversleeps by a millisecond or more, and by a different amount each frame. That makes capped frame rates uneven. Snappy Fix replaces it with a precise one: it sleeps for most of the wait, learns how late your system tends to wake up, and spins for the last fraction of a millisecond. Mojang switched to the same approach in 26.x, so on 26.4 there's nothing to replace.
+
+On Windows, 1.21.11 runs without Windows' high-precision timer, so a short sleep can last up to ~16 ms. The limiter learns this and spins instead of sleeping for the part it can't trust. If it ever finds it can't keep time anyway, it hands back to Minecraft's own limiter by itself, and `/snappyfix` shows which one is in use. It works whenever there's an FPS cap: your own, or one the adaptive cap picks. Turn it off with `/snappyfix limiter off`.
 
 ### 5. Adaptive frame cap (smoother pacing)
 Uneven frame times feel worse than a steady, slightly lower frame rate. An FPS that jumps between 90, 140, 70 and 160 looks jerky, while a flat 90 looks smooth. With VSync off, Snappy Fix measures how long your frames really take to work on. It then caps FPS just below what your PC can hold steadily. Where it's close enough, it uses an even fraction of your monitor's refresh rate (72 on a 144 Hz screen) so every frame stays on screen for the same time.
+
+It never caps below 80% of what a typical frame on your PC allows. In a spiky modpack it trims a little rather than halving your FPS, and `/snappyfix` shows the numbers it's working from.
 
 It only ever **lowers** your own FPS limit, never raises it. It stays out of the way when VSync is on, and it reacts quickly when things get heavier but slowly when they get lighter, so it doesn't see-saw.
 
@@ -62,8 +66,8 @@ Settings are stored in `config/snappyfix.json`.
 
 1. Install [Fabric Loader](https://fabricmc.net/use/) for your Minecraft version, plus [Fabric API](https://modrinth.com/mod/fabric-api).
 2. Put the matching jar into your `mods` folder:
-   * Minecraft 1.21.11 → `snappyfix-1.1.0+mc1.21.11.jar` (Java 21 or newer)
-   * Minecraft 26.4 → `snappyfix-1.1.0+mc26.4.jar` (Java 25 or newer)
+   * Minecraft 1.21.11 → `snappyfix-1.1.1+mc1.21.11.jar` (Java 21 or newer)
+   * Minecraft 26.4 → `snappyfix-1.1.1+mc26.4.jar` (Java 25 or newer)
 3. Play for a few minutes, then type `/snappyfix check`.
 
 It's client-only, so it works on any server. Server-side lag can only be traced in singleplayer or a LAN world you host. On someone else's server, the server's own code isn't visible to your game.

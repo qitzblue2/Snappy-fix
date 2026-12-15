@@ -17,12 +17,18 @@ import net.minecraft.client.Options;
  *
  * <p>It only ever lowers the cap you set, never raises it, and it stays out of the way when
  * VSync is on, because VSync already paces frames.
+ *
+ * <p>It also never caps below {@link #FLOOR_OF_TYPICAL} of what a typical (median) frame
+ * allows. In a spiky modpack, where more than one frame in ten is slow, aiming at the slow
+ * frames would throw away most of your FPS for a small gain in steadiness; the floor keeps it
+ * to a light trim instead.
  */
 public final class AdaptiveFrameCap {
 	private static final int WINDOW = 180;
 	private static final int EVALUATE_EVERY = 60;
 	private static final int RAISE_AFTER = 3;
 	private static final double HEADROOM = 1.12;
+	private static final double FLOOR_OF_TYPICAL = 0.8;
 
 	private final FrameStats frames;
 	private int cap = Options.UNLIMITED_FRAMERATE_CUTOFF;
@@ -30,6 +36,8 @@ public final class AdaptiveFrameCap {
 	private long lastEvaluatedFrame;
 	private float refreshRate = 60f;
 	private long refreshCheckedAt;
+	private double typicalFps;
+	private double steadyFps;
 
 	public AdaptiveFrameCap(FrameStats frames) {
 		this.frames = frames;
@@ -52,12 +60,16 @@ public final class AdaptiveFrameCap {
 	}
 
 	private void evaluate(Minecraft mc, SnappyConfig config) {
+		long p50 = frames.workPercentile(WINDOW, 0.50);
 		long p90 = frames.workPercentile(WINDOW, 0.90);
-		if (p90 <= 0) {
+		if (p50 <= 0 || p90 <= 0) {
 			return;
 		}
-		double sustainable = 1e9 / (p90 * HEADROOM);
-		int target = pick(sustainable, refreshRate(mc), config.adaptiveMinFps);
+		typicalFps = 1e9 / p50;
+		steadyFps = 1e9 / (p90 * HEADROOM);
+		int target = pick(steadyFps, refreshRate(mc), config.adaptiveMinFps);
+		int floor = (int) (Math.floor(typicalFps * FLOOR_OF_TYPICAL / 5) * 5);
+		target = Math.min(Options.UNLIMITED_FRAMERATE_CUTOFF, Math.max(target, floor));
 		if (target < cap) {
 			// Getting worse: lower straight away.
 			cap = target;
@@ -100,6 +112,16 @@ public final class AdaptiveFrameCap {
 	/** The cap currently chosen, or 260 when it isn't limiting anything. */
 	public int currentCap() {
 		return cap;
+	}
+
+	/** FPS a typical (median) frame would allow, from the last evaluation. */
+	public double typicalFps() {
+		return typicalFps;
+	}
+
+	/** FPS the slowest 10% of frames would allow, from the last evaluation. */
+	public double steadyFps() {
+		return steadyFps;
 	}
 
 	public float monitorRefreshRate() {
