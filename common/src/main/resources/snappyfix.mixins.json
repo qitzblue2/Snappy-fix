@@ -1,0 +1,17 @@
+{
+	"required": true,
+	"package": "com.snappyfix.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"client": [
+		"FrameLimiterMixin",
+		"FramerateLimitTrackerMixin",
+		"MinecraftMixin",
+		"MinecraftServerMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

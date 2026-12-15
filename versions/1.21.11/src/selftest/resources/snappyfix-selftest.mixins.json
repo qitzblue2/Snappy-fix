@@ -1,0 +1,9 @@
+{
+	"required": true,
+	"package": "com.snappyfix.selftest.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"client": [],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

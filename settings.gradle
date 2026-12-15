@@ -10,3 +10,9 @@ pluginManagement {
 }
 
 rootProject.name = 'snappyfix'
+
+// One subproject per supported Minecraft version. Shared code lives in common/.
+['26.4', '1.21.11'].each { mc ->
+	include "mc-$mc"
+	project(":mc-$mc").projectDir = file("versions/$mc")
+}

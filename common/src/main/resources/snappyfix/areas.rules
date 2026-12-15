@@ -1,0 +1,45 @@
+# Which part of Minecraft a class belongs to, for stutter reports ("Minecraft: <area>").
+# Each line is: text to look for in the lower-case class name | area
+# The first matching line wins, so put more specific rules first.
+# Used at runtime on readable class names, and at build time to make the table for
+# obfuscated versions (1.21.x), so both show the same areas.
+
+chunk                | chunks
+.section             | chunks
+sectionrender        | chunks
+.levelgen.           | world generation
+.worldgen.           | world generation
+.biome.              | world generation
+.lighting.           | lighting
+lightengine          | lighting
+.storage.            | saving/loading the world
+regionfile           | saving/loading the world
+.nbt.                | saving/loading the world
+reload               | loading resources/shaders
+.resources.          | loading resources/shaders
+.packs.              | loading resources/shaders
+texture              | loading resources/shaders
+shader               | loading resources/shaders
+particle             | particles
+blockentity          | block entities
+entityrender         | entities
+.entity.             | entities
+.ai.                 | mob AI
+pathfind             | mob AI
+.redstone            | redstone
+levelrenderer        | world rendering
+gamerenderer         | world rendering
+.renderer.           | rendering
+.gui.                | menus/HUD
+.network.            | networking
+.sounds.             | sound
+.sound.              | sound
+.commands.           | commands
+.advancements.       | advancements
+.recipe              | recipes
+.server.level.       | world ticking
+.world.level.        | world ticking
+.server.             | server
+eventloop            | running queued tasks (often waiting on chunks)
+.thread.             | running queued tasks (often waiting on chunks)
+.util.               | utilities

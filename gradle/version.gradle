@@ -1,0 +1,168 @@
+// Shared setup for every versions/<mc> subproject. Each subproject applies the right Loom
+// plugin and its dependencies, then applies this file.
+
+version = "${rootProject.version}+mc${project.minecraft_version}"
+group = rootProject.group
+
+base {
+	archivesName = 'snappyfix'
+}
+
+def common = rootProject.file('common/src')
+
+sourceSets {
+	main {
+		java.srcDirs += "$common/main/java"
+		resources.srcDirs += "$common/main/resources"
+	}
+	// Development-only self-test mod. It is never part of the released jar.
+	selftest {
+		java.srcDirs += "$common/selftest/java"
+		resources.srcDirs += "$common/selftest/resources"
+		compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+		runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
+	}
+}
+
+loom {
+	mods {
+		"snappyfix" {
+			sourceSet sourceSets.main
+		}
+		"snappyfix-selftest" {
+			sourceSet sourceSets.selftest
+		}
+	}
+	runs {
+		client {
+			runDir = "../../run/${project.minecraft_version}"
+		}
+		server {
+			runDir = "../../run/${project.minecraft_version}-server"
+		}
+		selftest {
+			client()
+			name = "Snappy Fix Selftest (${project.minecraft_version})"
+			source sourceSets.selftest
+			runDir = "../../run-selftest/${project.minecraft_version}"
+		}
+	}
+}
+
+// Obfuscated versions (1.21.x) name Minecraft's classes net.minecraft.class_1234 at runtime.
+// To still show "Minecraft: entities" and so on in stutter reports, apply common's
+// areas.rules to the readable names once, at build time, and ship only the resulting
+// class -> area table (not the name mappings themselves).
+if (tasks.findByName('remapJar') != null) {
+	def rulesFile = rootProject.file('common/src/main/resources/snappyfix/areas.rules')
+	def tinyFile = provider { project.extensions.getByName('loom').mappingConfiguration.tinyMappings.toFile() }
+	def areaDir = layout.buildDirectory.dir('generated/areas')
+	def generateAreaTable = tasks.register('generateAreaTable') {
+		inputs.file rulesFile
+		inputs.file tinyFile
+		outputs.dir areaDir
+		doLast {
+			def rules = rulesFile.readLines()*.trim()
+				.findAll { it && !it.startsWith('#') && it.contains('|') }
+				.collect { def parts = it.split('\\|', 2); [parts[0].trim(), parts[1].trim()] }
+			def labels = rules.collect { it[1] }.unique()
+			def lines = tinyFile.get().readLines()
+			def namespaces = lines[0].split('\t').drop(3) as List
+			int interCol = 1 + namespaces.indexOf('intermediary')
+			int namedCol = 1 + namespaces.indexOf('named')
+			def out = labels.collect { "=" + it }
+			int classes = 0
+			lines.each { line ->
+				if (!line.startsWith('c\t')) return
+				def cols = line.split('\t')
+				def inter = cols[interCol]
+				if (!inter.startsWith('net/minecraft/class_') || inter.contains('$')) return
+				def named = cols[namedCol].replace('/', '.').toLowerCase(Locale.ROOT)
+				def rule = rules.find { named.contains(it[0]) }
+				if (rule != null) {
+					out << (inter.substring('net/minecraft/'.length()) + ' ' + labels.indexOf(rule[1]))
+					classes++
+				}
+			}
+			def file = areaDir.get().file('snappyfix/areas-intermediary.txt').asFile
+			file.parentFile.mkdirs()
+			file.text = out.join('\n') + '\n'
+			logger.lifecycle("Snappy Fix: area table for {} obfuscated classes", classes)
+		}
+	}
+	sourceSets.main.resources.srcDir(generateAreaTable)
+}
+
+def expandProps = [
+	version             : rootProject.version,
+	minecraft_dependency: project.minecraft_dependency,
+	java_version        : project.java_version,
+]
+
+processResources {
+	inputs.properties expandProps
+	filesMatching("fabric.mod.json") {
+		expand expandProps
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = project.java_version as int
+	it.options.encoding = 'UTF-8'
+}
+
+java {
+	sourceCompatibility = JavaVersion.toVersion(project.java_version)
+	targetCompatibility = JavaVersion.toVersion(project.java_version)
+}
+
+jar {
+	from(rootProject.file("LICENSE")) {
+		rename { "${it}_snappyfix" }
+	}
+}
+
+// Copy the finished jar to the root build/libs so all versions end up in one place.
+def releaseJar = tasks.findByName('remapJar') ?: tasks.named('jar').get()
+def collect = tasks.register('collectJar', Copy) {
+	from releaseJar
+	into rootProject.layout.buildDirectory.dir('libs')
+}
+tasks.named('build') { finalizedBy collect }
+
+// ---- Production self-test --------------------------------------------------------------
+// ./gradlew :mc-<version>:prodSelftest runs the real release jar (remapped, as players get it)
+// in a launcher-like setup, together with Fabric API and the selftest mod.
+
+configurations {
+	prodTestMods {
+		transitive = false
+	}
+}
+
+dependencies {
+	prodTestMods "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+}
+
+// Script plugins can't see Loom's classes by name, so load them through Loom's class loader.
+def loomClasses = project.extensions.getByName('loom').getClass().classLoader
+
+def selftestDevJar = tasks.register('selftestJar', Jar) {
+	from sourceSets.selftest.output
+	archiveClassifier = 'selftest-dev'
+	destinationDirectory = layout.buildDirectory.dir('selftest-libs')
+}
+
+def selftestReleaseJar = tasks.findByName('remapJar') == null ? selftestDevJar
+	: tasks.register('remapSelftestJar', loomClasses.loadClass('net.fabricmc.loom.task.RemapJarTask')) {
+		inputFile = selftestDevJar.flatMap { it.archiveFile }
+		archiveClassifier = 'selftest'
+		destinationDirectory = layout.buildDirectory.dir('selftest-libs')
+	}
+
+tasks.register('prodSelftest', loomClasses.loadClass('net.fabricmc.loom.task.prod.ClientProductionRunTask')) {
+	mods.from(configurations.prodTestMods)
+	mods.from(releaseJar)
+	mods.from(selftestReleaseJar)
+	runDir = rootProject.layout.projectDirectory.dir("run-selftest/${project.minecraft_version}-prod")
+}

@@ -1,0 +1,26 @@
+{
+	"schemaVersion": 1,
+	"id": "snappyfix",
+	"version": "${version}",
+	"name": "Snappy Fix",
+	"description": "Finds what makes Minecraft feel snappy or stuttery (including which mod is causing it), checks your settings and Java setup, and smooths out frame pacing with an adaptive frame cap.",
+	"authors": [
+		"Snappy Fix contributors"
+	],
+	"license": "MIT",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"com.snappyfix.SnappyFixClient"
+		]
+	},
+	"mixins": [
+		"snappyfix.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "${minecraft_dependency}",
+		"java": ">=${java_version}",
+		"fabric-api": "*"
+	}
+}
